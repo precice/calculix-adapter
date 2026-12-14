@@ -15,9 +15,6 @@
 #include "ConfigReader.h"
 #include "precice/preciceC.h"
 
-void FORTRAN(getelementgausspointcoords, (ITG * nelem, ITG *elem_ids, ITG *nope,
-                                          double *co, ITG *kon, ITG *ipkon, double *elem_gp_coord));
-
 void Precice_Setup(char *configFilename, char *participantName, SimulationData *sim)
 {
   assert(sim != NULL);
@@ -617,24 +614,31 @@ void PreciceInterface_ConfigureElementsMesh(PreciceInterface *interface, Simulat
   interface->elementIDs  = malloc(numElements * sizeof(ITG));
   getElementsIDs(interface->elementSetID, sim->ialset, sim->istartset, sim->iendset, interface->elementIDs);
 
-  ITG nodesPerElement = 0;
+  ITG nodesPerElement  = 0;
+  int pointsPerElement = 0;
   for (ITG i = 0; i < numElements; ++i) {
     ITG element = interface->elementIDs[i] - 1;
+    // The set must reference existing, active elements. A negative ipkon marks an inactive element.
     if (element < 0 || element >= sim->ne || sim->ipkon[element] < 0) {
       elementsMeshError("Invalid element in preCICE elements mesh.");
     }
-    const char *type  = sim->lakon + 8 * element;
-    ITG         nodes = 0;
-    if (strncmp(type, "C3D4    ", 8) == 0)
-      nodes = 4;
-    if (strncmp(type, "C3D8    ", 8) == 0)
-      nodes = 8;
+
+    const char *type = sim->lakon + 8 * element;
+
+    ITG nodes = 0;
+    if (strncmp(type, "C3D4    ", 8) == 0) {
+      nodes            = 4;
+      pointsPerElement = 1;
+    } else if (strncmp(type, "C3D8    ", 8) == 0) {
+      nodes            = 8;
+      pointsPerElement = 8;
+    }
     if (nodes == 0 || (i > 0 && nodes != nodesPerElement)) {
       elementsMeshError("Elements meshes require all C3D4 or all fully integrated C3D8 elements.");
     }
     nodesPerElement = nodes;
   }
-  int pointsPerElement = nodesPerElement == 4 ? 1 : 8;
+
   // The Fortran helper indexes the flattened XYZ array with INTEGER(4).
   if (numElements > INT_MAX / 3 / pointsPerElement) {
     elementsMeshError("Too many integration points for the elements mesh.");

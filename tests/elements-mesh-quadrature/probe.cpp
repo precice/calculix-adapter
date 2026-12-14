@@ -2,11 +2,40 @@
 
 #include <array>
 #include <cmath>
-#include <fstream>
-#include <iomanip>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+using Point = std::array<double, 3>;
+
+void checkMesh(precice::Participant &probe, const std::string &mesh, const std::vector<Point> &expected)
+{
+  const auto count = probe.getMeshVertexSize(mesh);
+  if (count != static_cast<int>(expected.size())) {
+    throw std::runtime_error(mesh + " point count: expected " + std::to_string(expected.size()) +
+                             ", received " + std::to_string(count));
+  }
+
+  std::vector<precice::VertexID> ids(count);
+  std::vector<double> coordinates(3 * count);
+  probe.getMeshVertexIDsAndCoordinates(mesh, ids, coordinates);
+
+  // The receiving participant may see the points in a different order.
+  for (const auto &point : expected) {
+    bool found = false;
+    for (int i = 0; i < count; ++i) {
+      if (std::hypot(coordinates[3 * i] - point[0],
+                     coordinates[3 * i + 1] - point[1],
+                     coordinates[3 * i + 2] - point[2]) <= 1e-12) {
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      throw std::runtime_error(mesh + " is missing an expected integration point");
+    }
+  }
+}
 
 int main()
 {
@@ -17,21 +46,18 @@ int main()
   }
   probe.initialize();
 
-  for (const std::string mesh : {"Tets", "Hexes"}) {
-    const auto count = probe.getMeshVertexSize(mesh);
-    std::vector<precice::VertexID> ids(count);
-    std::vector<double> coordinates(3 * count);
-    probe.getMeshVertexIDsAndCoordinates(mesh, ids, coordinates);
+  checkMesh(probe, "Tets", {{11., 1., 0.125}});
 
-    std::ofstream output(mesh + ".txt");
-    output.exceptions(std::ios::failbit | std::ios::badbit);
-    output << std::setprecision(17);
-    for (auto i = 0; i < count; ++i) {
-      output << coordinates[3 * i] << ' '
-             << coordinates[3 * i + 1] << ' '
-             << coordinates[3 * i + 2] << '\n';
+  const double a = 1. / std::sqrt(3.);
+  std::vector<Point> hexes;
+  for (double x : {-a, a}) {
+    for (double y : {-a, a}) {
+      for (double z : {-a, a}) {
+        hexes.push_back({x - 3., y + 1., z + 1.});
+      }
     }
   }
+  checkMesh(probe, "Hexes", hexes);
 
   std::array<precice::VertexID, 1> node;
   std::array<double, 3> coordinates;

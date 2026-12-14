@@ -101,6 +101,9 @@ ITG getNumSetElements(ITG setID, ITG *istartset, ITG *iendset);
  */
 void getElementsIDs(ITG setID, ITG *ialset, ITG *istartset, ITG *iendset, ITG *elements);
 
+void FORTRAN(getelementgausspointcoords, (ITG * nelem, ITG *elem_ids, ITG *nope,
+                                          double *co, ITG *kon, ITG *ipkon, double *elem_gp_coord));
+
 /**
  * @brief Gets the element and face IDs given a set ID
  * @param setID: input set id

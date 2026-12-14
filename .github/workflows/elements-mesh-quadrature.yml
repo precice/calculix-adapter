@@ -1,0 +1,32 @@
+name: Elements mesh quadrature
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  quadrature:
+    runs-on: ubuntu-24.04
+    container: precice/precice:3.4.1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the CalculiX adapter
+        run: |
+          apt-get -qq update
+          apt-get -y install build-essential bzip2 pkg-config libarpack2-dev libspooles-dev
+          wget -q https://www.dhondt.de/ccx_2.20.src.tar.bz2
+          tar -xjf ccx_2.20.src.tar.bz2
+          make -j 4 CCX=./CalculiX/ccx_2.20/src
+      - name: Check the integration points on both meshes
+        working-directory: tests/elements-mesh-quadrature
+        env:
+          OMP_NUM_THREADS: 1
+          OPENBLAS_NUM_THREADS: 1
+        run: |
+          c++ -std=c++17 probe.cpp -lprecice -o probe
+          timeout 30s ../../bin/ccx_preCICE -i body -precice-participant Solid &
+          solid=$!
+          trap 'kill "$solid" 2>/dev/null || true' EXIT
+          timeout 30s ./probe
+          wait "$solid"
