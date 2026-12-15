@@ -14,7 +14,7 @@ jobs:
       - name: Build the CalculiX adapter
         run: |
           apt-get -qq update
-          apt-get -y install build-essential bzip2 pkg-config libarpack2-dev libspooles-dev
+          apt-get -y install build-essential bzip2 pkg-config libarpack2-dev libspooles-dev wget
           wget -q https://www.dhondt.de/ccx_2.20.src.tar.bz2
           tar -xjf ccx_2.20.src.tar.bz2
           make -j 4 CCX=./CalculiX/ccx_2.20/src
