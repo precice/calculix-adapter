@@ -1,4 +1,4 @@
-name: Elements mesh quadrature
+name: Elements mesh definition test
 
 on:
   push:
@@ -6,9 +6,9 @@ on:
   pull_request:
 
 jobs:
-  quadrature:
-    runs-on: ubuntu-24.04
-    container: precice/precice:3.4.1
+  integration_test:
+    runs-on: ubuntu-latest
+    container: precice/precice:nightly
     steps:
       - uses: actions/checkout@v7
       - name: Build the CalculiX adapter
